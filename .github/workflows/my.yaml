@@ -1,26 +1,24 @@
-# задаем название проверки, отображаемое на github.
+# задаем название проверки, отображаемое на github
 name: 'test my project'
-
-# запускаем проверку при отправке изменений в репозиторий.
+# запускаем проверку при отправке изменений в репозиторий
 on: [push]
-
-# описываем одну работу проверки, как в дополнительной методичке.
+# описываем одну работу проверки, как в дополнительной методичке
 jobs:
   checks:
-    # выбираем linux-сервер для выполнения команд.
+    # выбираем linux-сервер для выполнения команд
     runs-on: ubuntu-latest
     steps:
-      # получаем файлы из github-репозитория.
+      # получаем файлы из github-репозитория
       - name: Checkout project
         uses: actions/checkout@v4
-      # устанавливаем нужную версию python.
+      # устанавливаем нужную версию python
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      # устанавливаем пакеты, перечисленные в requirements.txt.
+      # устанавливаем пакеты, перечисленные в requirements.txt
       - name: Install requirements
         run: python -m pip install -r requirements.txt
-      # запускаем тесты обработки изображений.
+      # запускаем тесты обработки изображений
       - name: Start tests
         run: python -m pytest my_tests.py
