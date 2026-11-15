@@ -1,18 +1,17 @@
-# flask создает веб-приложение, а werkzeug используется flask для работы с запросами.
 Flask==2.2.5
 Werkzeug==2.2.3
-# flask-wtf и wtforms используются для формы и google recaptcha.
+# для формы и капчи
 Flask-WTF==1.1.1
 WTForms==3.0.1
-# bootstrap создает простое стандартное оформление формы.
+# простое оформление формы
 Flask-Bootstrap==3.3.7.1
-# pillow читает и склеивает картинки.
-Pillow==9.5.0
-# matplotlib строит графики распределения цветов.
+# pillow для картинок
+Pillow==10.4.0
+# для графиков цветов
 matplotlib==3.7.5
-# requests нужен для учебного файла client.py.
+# для файла client.py.
 requests==2.31.0
-# pytest запускает автоматические тесты по дополнительной методичке.
+# автотесты
 pytest==8.2.2
-# gunicorn запускает веб-приложение на linux-сервере render.
+# для запуска веб-приложения на render
 gunicorn==21.2.0; sys_platform != "win32"
