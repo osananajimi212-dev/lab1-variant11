@@ -1,0 +1,15 @@
+# описываем учебную конфигурацию travis ci из основной методички.
+# для реальной проверки используем github actions из дополнительной методички.
+language: python
+# выбираем интерпретатор python для запуска тестов.
+python:
+  - "3.11"
+# перед запуском разрешаем выполнение shell-скрипта в linux.
+before_install:
+  - chmod +x ./flaskapp/st.sh
+# устанавливаем зависимости приложения.
+install:
+  - pip install -r requirements.txt
+# запускаем те же тесты, что и в github actions.
+script:
+  - python -m pytest my_tests.py
