@@ -1,33 +1,78 @@
 {% extends "bootstrap/base.html" %}
 {% import "bootstrap/wtf.html" as wtf %}
 
+<!-- задаем заголовок страницы -->
 {% block title %}Лабораторная работа № 1{% endblock %}
 
+{% block styles %}
+{{ super() }}
+<style>
+    body { background: #f5f7fb; color: #24324a; }
+    .lab-page { max-width: 1080px; padding-bottom: 48px; }
+    .lab-header { margin: 34px 0 24px; }
+    .lab-header h1 { font-size: 30px; font-weight: 700; margin-bottom: 10px; }
+    .lab-panel { border: 0; border-radius: 12px; box-shadow: 0 8px 28px rgba(28, 45, 78, .09); }
+    .lab-panel .panel-body { padding: 24px; }
+    .lab-image { width: 100%; max-height: 430px; object-fit: contain; background: #fff; border-radius: 8px; }
+    .result-heading { margin: 34px 0 18px; }
+    .image-card { margin-bottom: 24px; }
+    .image-card h3 { font-size: 18px; margin: 0 0 12px; }
+    .help-block-custom { color: #66758d; margin-top: 10px; }
+    .btn-primary { min-width: 150px; }
+</style>
+{% endblock %}
+
+<!-- блок body -->
 {% block content %}
-<div class="container">
-    <h2>Лабораторная работа № 1. Вариант 11</h2>
-    <p>Склеивание двух изображений по горизонтали или вертикали</p>
+<div class="container lab-page">
+    <div class="lab-header">
+        <h1>Лабораторная работа № 1 · Вариант 11</h1>
+        <p class="lead">Склеивание двух изображений по горизонтали или вертикали</p>
+    </div>
 
     {% for message in get_flashed_messages() %}
-        <p>{{ message }}</p>
+        <div class="alert alert-warning" role="alert">{{ message }}</div>
     {% endfor %}
 
-    {{ wtf.quick_form(form, method='post', enctype='multipart/form-data', action='/net') }}
+    <div class="panel panel-default lab-panel">
+        <div class="panel-body">
+            {{ wtf.quick_form(form, method='post', enctype='multipart/form-data', action=url_for('net')) }}
+            <p class="help-block-custom">Допустимые форматы: JPG и PNG. Общий размер файлов — до 16 МБ.</p>
+        </div>
+    </div>
 
     {% if images %}
-        <h2>Первое изображение</h2>
-        <p><img src="{{ images.image1 }}" width="300" alt="Первое изображение"></p>
+        <h2 class="result-heading">Полученные изображения</h2>
+        <div class="row">
+            <div class="col-sm-6 image-card">
+                <h3>Первое исходное изображение</h3>
+                <img class="img-responsive lab-image" src="{{ images.image1 }}" alt="Первое изображение">
+            </div>
+            <div class="col-sm-6 image-card">
+                <h3>Второе исходное изображение</h3>
+                <img class="img-responsive lab-image" src="{{ images.image2 }}" alt="Второе изображение">
+            </div>
+        </div>
+        <div class="image-card">
+            <h3>Результат склеивания</h3>
+            <img class="img-responsive lab-image" src="{{ images.result }}" alt="Склеенное изображение">
+        </div>
 
-        <h2>Второе изображение</h2>
-        <p><img src="{{ images.image2 }}" width="300" alt="Второе изображение"></p>
-
-        <h2>Результат склеивания</h2>
-        <p><img src="{{ images.result }}" width="550" alt="Склеенное изображение"></p>
-
-        <h2>Графики распределения цветов</h2>
-        <p><img src="{{ images.graph1 }}" alt="График первого изображения"></p>
-        <p><img src="{{ images.graph2 }}" alt="График второго изображения"></p>
-        <p><img src="{{ images.graph_result }}" alt="График склеенного изображения"></p>
+        <h2 class="result-heading">Графики распределения цветов</h2>
+        <div class="row">
+            <div class="col-md-6 image-card">
+                <h3>Первое изображение</h3>
+                <img class="img-responsive lab-image" src="{{ images.graph1 }}" alt="График первого изображения">
+            </div>
+            <div class="col-md-6 image-card">
+                <h3>Второе изображение</h3>
+                <img class="img-responsive lab-image" src="{{ images.graph2 }}" alt="График второго изображения">
+            </div>
+        </div>
+        <div class="image-card">
+            <h3>Склеенное изображение</h3>
+            <img class="img-responsive lab-image" src="{{ images.graph_result }}" alt="График склеенного изображения">
+        </div>
     {% endif %}
 </div>
 {% endblock %}
