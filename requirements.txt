@@ -1,17 +1,10 @@
 Flask==2.2.5
 Werkzeug==2.2.3
-# для формы и капчи
 Flask-WTF==1.1.1
 WTForms==3.0.1
-# простое оформление формы
 Flask-Bootstrap==3.3.7.1
-# pillow для картинок
 Pillow==10.4.0
-# для графиков цветов
-matplotlib==3.7.5
-# для файла client.py.
+matplotlib==3.9.2
 requests==2.31.0
-# автотесты
 pytest==8.2.2
-# для запуска веб-приложения на render
 gunicorn==21.2.0; sys_platform != "win32"
