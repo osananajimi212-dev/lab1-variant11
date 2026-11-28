@@ -1,154 +1,156 @@
-# подключаем flask для создания приложения и вывода html-шаблонов
-from flask import Flask, flash, render_template, url_for
+from flask import Flask, flash, redirect, render_template, url_for
 
-# используем flask-wtf для формы и капчи как в методичке
+# модули работы с формами и полями в формах
 from flask_wtf import FlaskForm, RecaptchaField
 from flask_wtf.file import FileAllowed, FileField, FileRequired
-
-# подключаем поля выбора и отправки формы
 from wtforms import SelectField, SubmitField
 
-# подключаем стандартное оформление формы bootstrap
 from flask_bootstrap import Bootstrap
 
-# используем secure_filename для безопасного сохранения имен файлов
+# модуль проверки и преобразование имени файла
+# для устранения в имени символов типа / и т.д.
 from werkzeug.utils import secure_filename
-
-# с помощью pillow открываем полученные изображения
 from PIL import Image, UnidentifiedImageError
 
-# os нужен для работы с папками и переменными окружения
 import os
+import secrets
+import time
 
-# random нужен для разных имен сохраняемых файлов
-import random
-
-# подключаем отдельный модуль для обработки изображений
+# подключаем наш модуль и переименовываем
+# для исключения конфликта имен
 import net as neuronet
 
 
-# создаем приложение flask как в примере из методички
 app = Flask(__name__)
 
-# задаем секретный ключ для csrf-защиты формы
-# для опубликованного сайта значение нужно указать в переменной окружения
-SECRET_KEY = os.environ.get('SECRET_KEY', 'secret')
-app.config['SECRET_KEY'] = SECRET_KEY
+# используем csrf токен, можете генерировать его сами
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'secret')
 
-# подключаем ключи google recaptcha v2, полученные на сайте google
-# секретный ключ не нужно записывать в исходный код и отправлять на github
-app.config['RECAPTCHA_PUBLIC_KEY'] = os.environ.get('RECAPTCHA_PUBLIC_KEY', '')
-app.config['RECAPTCHA_PRIVATE_KEY'] = os.environ.get('RECAPTCHA_PRIVATE_KEY', '')
+# используем капчу и полученные секретные ключи с сайта Google
+app.config['RECAPTCHA_PUBLIC_KEY'] = os.environ.get(
+    'RECAPTCHA_PUBLIC_KEY',
+    '6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI'
+)
+app.config['RECAPTCHA_PRIVATE_KEY'] = os.environ.get(
+    'RECAPTCHA_PRIVATE_KEY',
+    '6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe'
+)
 
-# подключаем bootstrap для стандартного отображения формы
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
+
+# обязательно добавить для работы со стандартными шаблонами
 bootstrap = Bootstrap(app)
 
 
-# создаем форму по образцу netform из основной методички
+# создаем форму для загрузки файла
 class NetForm(FlaskForm):
-    # пользователь загружает первую картинку в формате jpg или png
+    # поле загрузки файла
     upload1 = FileField('Первое изображение', validators=[
         FileRequired(),
         FileAllowed(['jpg', 'jpeg', 'png'], 'Разрешены только JPG и PNG')
     ])
-
-    # пользователь загружает вторую картинку в таком же формате
     upload2 = FileField('Второе изображение', validators=[
         FileRequired(),
         FileAllowed(['jpg', 'jpeg', 'png'], 'Разрешены только JPG и PNG')
     ])
 
-    # направление склеивания выбирается из двух вариантов
     direction = SelectField('Направление склеивания', choices=[
         ('horizontal', 'По горизонтали'),
         ('vertical', 'По вертикали')
     ])
 
-    # добавляем проверку google recaptcha v2 по примеру методички
+    # поле формы с capture
     recaptcha = RecaptchaField()
 
-    # кнопка отправляет форму на обработку методом post
+    #кнопка submit, для пользователя отображена как send
     submit = SubmitField('Склеить')
 
 
-# создаем начальную страницу по образцу hello world
+def cleanup_results(directory, max_age_seconds=24 * 60 * 60):
+    cutoff = time.time() - max_age_seconds
+    for filename in os.listdir(directory):
+        path = os.path.join(directory, filename)
+        if filename != '.gitkeep' and os.path.isfile(path):
+            if os.path.getmtime(path) < cutoff:
+                os.remove(path)
+
+
+#декоратор для вывода страницы по умолчанию
 @app.route('/')
 def hello():
-    # выводим ссылку на страницу с формой
-    return '<html><body>Hello World! <a href="/net">Открыть форму</a></body></html>'
+    return redirect(url_for('net'))
 
 
-# обрабатываем запросы get и post по адресу /net
+# функция обработки запросов на адрес 127.0.0.1:5000/net
 @app.route('/net', methods=['GET', 'POST'])
 def net():
-    # создаем объект формы для загрузки картинок
+    # создаем объект формы
     form = NetForm()
-
-    # сначала нет картинок для отображения
     images = {}
 
-    # проверяем отправку формы, два файла, csrf и google recaptcha
+    # проверяем нажание сабмит и валидацию введенных данных
     if form.validate_on_submit():
         try:
-            # создаем папку static/results для изображений и графиков
             directory = os.path.join(app.static_folder, 'results')
             os.makedirs(directory, exist_ok=True)
+            cleanup_results(directory)
 
-            # добавляем случайный номер для различия результатов
-            number = str(random.randint(100000, 999999))
-
-            # получаем безопасные имена для двух исходных изображений
+            number = secrets.token_hex(6)
             name1 = 'image1_' + number + '_' + secure_filename(form.upload1.data.filename)
             name2 = 'image2_' + number + '_' + secure_filename(form.upload2.data.filename)
-
-            # составляем пути для сохранения загруженных файлов
             path1 = os.path.join(directory, name1)
             path2 = os.path.join(directory, name2)
 
-            # сохраняем изображения из отправленной формы
+            # сохраняем загруженный файл
             form.upload1.data.save(path1)
             form.upload2.data.save(path2)
 
-            # открываем файлы и переводим картинки в режим rgb
-            image1 = Image.open(path1).convert('RGB')
-            image2 = Image.open(path2).convert('RGB')
+            with Image.open(path1) as source1:
+                image1 = source1.convert('RGB')
+            with Image.open(path2) as source2:
+                image2 = source2.convert('RGB')
 
-            # склеиваем изображения в выбранном пользователем направлении
             result = neuronet.combine_images(image1, image2, form.direction.data)
 
-            # задаем имена новому изображению и трем графикам
             result_name = 'result_' + number + '.png'
             graph1_name = 'graph1_' + number + '.png'
             graph2_name = 'graph2_' + number + '.png'
             graph_result_name = 'graph_result_' + number + '.png'
 
-            # сохраняем полученную картинку в папке static/results
             result.save(os.path.join(directory, result_name))
+            neuronet.draw_histogram(
+                image1,
+                os.path.join(directory, graph1_name),
+                'Первое изображение'
+            )
+            neuronet.draw_histogram(
+                image2,
+                os.path.join(directory, graph2_name),
+                'Второе изображение'
+            )
+            neuronet.draw_histogram(
+                result,
+                os.path.join(directory, graph_result_name),
+                'Склеенное изображение'
+            )
 
-            # строим распределения цветов исходных картинок и результата
-            neuronet.draw_histogram(image1, os.path.join(directory, graph1_name), 'Первое изображение')
-            neuronet.draw_histogram(image2, os.path.join(directory, graph2_name), 'Второе изображение')
-            neuronet.draw_histogram(result, os.path.join(directory, graph_result_name), 'Склеенное изображение')
-
-            # формируем адреса для передачи результатов в html-шаблон
             images = {
                 'image1': url_for('static', filename='results/' + name1),
                 'image2': url_for('static', filename='results/' + name2),
                 'result': url_for('static', filename='results/' + result_name),
                 'graph1': url_for('static', filename='results/' + graph1_name),
                 'graph2': url_for('static', filename='results/' + graph2_name),
-                'graph_result': url_for('static', filename='results/' + graph_result_name)
+                'graph_result': url_for(
+                    'static',
+                    filename='results/' + graph_result_name
+                )
             }
-
-        # показываем сообщение при попытке открыть неподходящий файл
         except (UnidentifiedImageError, OSError, ValueError):
             flash('Не удалось обработать изображение, используйте JPG или PNG')
 
-    # передаем форму и пути к картинкам в шаблон net.html
+    #передаем данные в шаблон и вызываем его
     return render_template('net.html', form=form, images=images)
 
 
-# этот блок выполняется при запуске файла some_app.py
 if __name__ == '__main__':
-    # запускаем локальный сервер flask на порте 5000
     app.run(host='127.0.0.1', port=5000)
