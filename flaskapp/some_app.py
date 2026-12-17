@@ -1,9 +1,10 @@
-from flask import Flask, flash, redirect, render_template, url_for
+from flask import Flask, flash, make_response, redirect, render_template, url_for
 
 # модули работы с формами и полями в формах
 from flask_wtf import FlaskForm, RecaptchaField
 from flask_wtf.file import FileAllowed, FileField, FileRequired
-from wtforms import SelectField, SubmitField
+from wtforms import IntegerField, SelectField, StringField, SubmitField
+from wtforms.validators import Length, NumberRange, Optional
 
 from flask_bootstrap import Bootstrap
 
@@ -13,8 +14,11 @@ from werkzeug.utils import secure_filename
 from PIL import Image, UnidentifiedImageError
 
 import os
+import hashlib
+import re
 import secrets
 import time
+from datetime import date
 
 # подключаем наш модуль и переименовываем
 # для исключения конфликта имен
@@ -22,6 +26,8 @@ import net as neuronet
 
 
 app = Flask(__name__)
+
+VERIFY_TOKEN = 'TUSUR-PROKOPENKO-20261215-FF3B2101'
 
 # используем csrf токен, можете генерировать его сами
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'secret')
@@ -59,6 +65,31 @@ class NetForm(FlaskForm):
         ('vertical', 'По вертикали')
     ])
 
+    watermark_type = SelectField('Водяной знак', choices=[
+        ('none', 'Без водяного знака'),
+        ('text', 'Текст'),
+        ('image', 'Маленькое изображение')
+    ], default='none')
+    watermark_text = StringField('Текст водяного знака', validators=[
+        Optional(),
+        Length(max=100)
+    ])
+    watermark_image = FileField('Изображение водяного знака', validators=[
+        FileAllowed(['jpg', 'jpeg', 'png'], 'Разрешены только JPG и PNG')
+    ])
+    watermark_position = SelectField('Положение водяного знака', choices=[
+        ('bottom_right', 'Справа внизу'),
+        ('bottom_left', 'Слева внизу'),
+        ('top_right', 'Справа вверху'),
+        ('top_left', 'Слева вверху'),
+        ('center', 'По центру')
+    ], default='bottom_right')
+    watermark_opacity = IntegerField(
+        'Прозрачность водяного знака (0–255)',
+        default=128,
+        validators=[Optional(), NumberRange(min=0, max=255)]
+    )
+
     # поле формы с capture
     recaptcha = RecaptchaField()
 
@@ -73,6 +104,33 @@ def cleanup_results(directory, max_age_seconds=24 * 60 * 60):
         if filename != '.gitkeep' and os.path.isfile(path):
             if os.path.getmtime(path) < cutoff:
                 os.remove(path)
+
+
+def normalize_html(html):
+    lines = [line.strip() for line in html.split('\n')]
+    lines = [line for line in lines if line]
+    lines = [re.sub(r'\s+', ' ', line) for line in lines]
+    return '\n'.join(lines)
+
+
+# декоратор для проверки развернутого приложения
+@app.route('/verify')
+def verify():
+    today = date.today().isoformat()
+    html = f'''<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><title>Верификация</title></head>
+<body>
+<h1>Верификация</h1>
+<p>Token: {VERIFY_TOKEN}</p>
+<p>Date: {today}</p>
+</body>
+</html>'''
+    normalized = normalize_html(html)
+    body_hash = hashlib.sha256(normalized.encode('utf-8')).hexdigest()
+    response = make_response(html)
+    response.headers['X-Verify-Hash'] = body_hash
+    return response
 
 
 #декоратор для вывода страницы по умолчанию
@@ -112,6 +170,30 @@ def net():
 
             result = neuronet.combine_images(image1, image2, form.direction.data)
 
+            opacity = form.watermark_opacity.data
+            if opacity is None:
+                opacity = 128
+
+            if form.watermark_type.data == 'text':
+                result = neuronet.add_text_watermark(
+                    result,
+                    form.watermark_text.data or '',
+                    opacity,
+                    form.watermark_position.data
+                )
+            elif form.watermark_type.data == 'image':
+                watermark_file = form.watermark_image.data
+                if not watermark_file or not watermark_file.filename:
+                    raise ValueError('Выберите изображение водяного знака')
+                with Image.open(watermark_file.stream) as source_watermark:
+                    watermark = source_watermark.convert('RGBA')
+                result = neuronet.add_image_watermark(
+                    result,
+                    watermark,
+                    opacity,
+                    form.watermark_position.data
+                )
+
             result_name = 'result_' + number + '.png'
             graph1_name = 'graph1_' + number + '.png'
             graph2_name = 'graph2_' + number + '.png'
@@ -145,8 +227,11 @@ def net():
                     filename='results/' + graph_result_name
                 )
             }
-        except (UnidentifiedImageError, OSError, ValueError):
-            flash('Не удалось обработать изображение, используйте JPG или PNG')
+        except (UnidentifiedImageError, OSError, ValueError) as error:
+            message = str(error)
+            if not message:
+                message = 'Не удалось обработать изображение, используйте JPG или PNG'
+            flash(message)
 
     #передаем данные в шаблон и вызываем его
     return render_template('net.html', form=form, images=images)

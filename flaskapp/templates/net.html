@@ -19,6 +19,7 @@
     .image-card h3 { font-size: 18px; margin: 0 0 12px; }
     .help-block-custom { color: #66758d; margin-top: 10px; }
     .btn-primary { min-width: 150px; }
+    .watermark-note { margin: 18px 0 0; padding: 12px 14px; background: #eef4ff; border-radius: 8px; }
 </style>
 {% endblock %}
 
@@ -38,6 +39,7 @@
         <div class="panel-body">
             {{ wtf.quick_form(form, method='post', enctype='multipart/form-data', action=url_for('net')) }}
             <p class="help-block-custom">Допустимые форматы: JPG и PNG. Общий размер файлов — до 16 МБ.</p>
+            <p class="watermark-note">Для результата можно выбрать текстовый или графический водяной знак, его прозрачность и положение.</p>
         </div>
     </div>
 
@@ -75,4 +77,23 @@
         </div>
     {% endif %}
 </div>
+<script>
+    function updateWatermarkFields() {
+        var type = document.getElementById('watermark_type').value;
+        var textGroup = document.getElementById('watermark_text').closest('.form-group');
+        var imageGroup = document.getElementById('watermark_image').closest('.form-group');
+        var positionGroup = document.getElementById('watermark_position').closest('.form-group');
+        var opacityGroup = document.getElementById('watermark_opacity').closest('.form-group');
+
+        textGroup.style.display = type === 'text' ? '' : 'none';
+        imageGroup.style.display = type === 'image' ? '' : 'none';
+        positionGroup.style.display = type === 'none' ? 'none' : '';
+        opacityGroup.style.display = type === 'none' ? 'none' : '';
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        document.getElementById('watermark_type').addEventListener('change', updateWatermarkFields);
+        updateWatermarkFields();
+    });
+</script>
 {% endblock %}

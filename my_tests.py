@@ -1,4 +1,5 @@
 import io
+import hashlib
 import sys
 from pathlib import Path
 
@@ -8,8 +9,14 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'flaskapp'))
 
-from net import combine_images, draw_histogram
-from some_app import NetForm, app
+from net import (
+    add_image_watermark,
+    add_text_watermark,
+    combine_images,
+    draw_histogram,
+    get_watermark_position
+)
+from some_app import NetForm, VERIFY_TOKEN, app, normalize_html
 
 
 def test_horizontal_size():
@@ -60,6 +67,38 @@ def test_recaptcha_field():
     with app.test_request_context():
         form = NetForm()
         assert isinstance(form.recaptcha, RecaptchaField)
+
+
+def test_text_watermark():
+    image = Image.new('RGB', (160, 100), 'black')
+    result = add_text_watermark(image, 'TUSUR', 255, 'center')
+    assert result.mode == 'RGB'
+    assert result.getbbox() is not None
+
+
+def test_image_watermark():
+    image = Image.new('RGB', (100, 100), 'white')
+    watermark = Image.new('RGBA', (20, 10), 'red')
+    result = add_image_watermark(image, watermark, 255, 'top_left')
+    assert result.getpixel((12, 12)) == (255, 0, 0)
+
+
+def test_wrong_watermark_position():
+    with pytest.raises(ValueError):
+        get_watermark_position((100, 100), (20, 10), 'other')
+
+
+def test_verify_endpoint():
+    with app.test_client() as client:
+        response = client.get('/verify')
+
+    normalized = normalize_html(response.get_data(as_text=True))
+    expected_hash = hashlib.sha256(normalized.encode('utf-8')).hexdigest()
+
+    assert response.status_code == 200
+    assert VERIFY_TOKEN.encode('utf-8') in response.data
+    assert response.headers['X-Verify-Hash'] == expected_hash
+    assert len(response.headers['X-Verify-Hash']) == 64
 
 
 def test_flask_form_processing(tmp_path, monkeypatch):
